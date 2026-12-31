@@ -1,7 +1,12 @@
+import SolitaireContent from './components/Solitaire';
+import PaintContent from './components/Paint';
+import ChessGame from './components/ChessGame';
+import Shell from './components/Shell';
+import {useShell} from './components/ShellContext';
+import {read,save} from './components/catalog';
 ﻿import React, { useState, useCallback, useEffect } from 'react';
 import Window from './components/Window';
 import Taskbar from './components/Taskbar';
-import DesktopIcon from './components/DesktopIcon';
 import WebampPlayer from './components/WebampPlayer';
 import MinesweeperContent from './components/MinesweeperContent';
 import { WindowData, DesktopAppId } from './types';
@@ -54,10 +59,10 @@ const App: React.FC = () => {
       isMinimized: false,
       isMaximized: false,
       zIndex: 10,
-      position: { x: 50, y: 50 },
+      position: { x: 118, y: 50 },
       size: { width: 600, height: 420 },
       icon: <img src="/mycomputericon.png" alt="My Computer" className="w-4 h-4 object-contain" draggable={false} />,
-      content: <MyComputerContent onOpenPaint={() => {}} onOpenSolitaire={() => {}} onOpenMinesweeper={() => {}} onOpenTetris={() => {}} />
+      content: <MyComputerContent />
     },
     'about': {
       id: 'about',
@@ -215,6 +220,7 @@ const App: React.FC = () => {
       position: { x: 260, y: 90 },
       size: { width: 760, height: 520 },
       icon: <img src="/0385f37b8854938a29ec3865012c0266-Photoroom.png" alt="Paint" className="w-4 h-4 object-contain" draggable={false} />,
+      showMenuBar: false,
       content: <PaintContent />
     },
     'solitaire': {
@@ -225,7 +231,8 @@ const App: React.FC = () => {
       isMaximized: false,
       zIndex: 1,
       position: { x: 90, y: 60 },
-      size: { width: 920, height: 640 },
+      size: { width: 596, height: 434 },
+      minSize: { width: 340, height: 320 },
       icon: <SolitaireIcon className="w-4 h-4" />,
       showMenuBar: false,
       content: <SolitaireContent />
@@ -238,11 +245,19 @@ const App: React.FC = () => {
       isMaximized: false,
       zIndex: 1,
       position: { x: 140, y: 40 },
-      size: { width: 650, height: 640 },
-      minSize: { width: 650, height: 640 },
+      fixedSize: true,
+      size: { width: 355, height: 454 },
+      minSize: { width: 355, height: 454 },
       icon: <Winmine1 variant="16x16_4" className="w-4 h-4" />,
       showMenuBar: false,
       content: <MinesweeperContent />
+    },
+    chess: {
+      id: 'chess', title: 'Chess', isOpen: false, isMinimized: false, zIndex: 1,
+      position: { x: 160, y: 24 }, size: { width: 710, height: 644 },
+      minSize: { width: 340, height: 420 }, showMenuBar: false,
+      icon: <img src="/chess.svg" alt="" className="w-4 h-4" />,
+      content: <ChessGame />
     },
     'tetris': {
       id: 'tetris',
@@ -273,6 +288,15 @@ const App: React.FC = () => {
   });
 
   useEffect(() => {
+    const frames = read<Record<string,Pick<WindowData,"position"|"size">>>("frames",{});
+    setWindows(prev => Object.fromEntries(Object.entries(prev).map(([id,w])=>[id,{...w,...frames[id],size:w.fixedSize?w.size:frames[id]?.size??w.size}])) as typeof prev);
+  },[]);
+  useEffect(()=>{
+    const timer=setTimeout(()=>save("frames",Object.fromEntries(Object.values(windows).map(w=>[w.id,{position:w.position,size:w.size}]))),180);
+    return ()=>clearTimeout(timer);
+  },[windows]);
+
+  useEffect(() => {
     const handleResize = () => {
       setViewport({
         width: window.innerWidth,
@@ -289,6 +313,11 @@ const App: React.FC = () => {
   const desktopHeight = Math.max(320, viewport.height - TASKBAR_HEIGHT);
 
   const clampWindowFrame = useCallback((windowState: WindowData, nextPosition = windowState.position, nextSize = windowState.size) => {
+    if(windowState.fixedSize && windowState.size){
+      const {width,height}=viewport.width < 355 || desktopHeight < 454 ? {width:285,height:366} : windowState.size;
+      const maxX=Math.max(0,viewport.width-width),maxY=Math.max(0,desktopHeight-height);
+      return {size:{width,height},position:{x:Math.min(maxX,Math.max(0,nextPosition.x)),y:Math.min(maxY,Math.max(0,nextPosition.y))}};
+    }
     const minWidth = windowState.minSize?.width ?? 300;
     const minHeight = windowState.minSize?.height ?? 220;
     const desiredWidth = nextSize?.width ?? 520;
@@ -344,11 +373,21 @@ const App: React.FC = () => {
   }, []);
 
   const closeWindow = useCallback((id: DesktopAppId) => {
+    if(id==="paint"&&!window.dispatchEvent(new Event("paint-close",{cancelable:true})))return;
     setWindows(prev => ({
       ...prev,
       [id]: { ...prev[id], isOpen: false }
     }));
   }, []);
+
+  useEffect(()=>{
+    const quit=()=>closeWindow("solitaire");
+    window.addEventListener("solitaire-exit",quit);
+    const exit=()=>closeWindow("paint");
+    const rename=(e:Event)=>setWindows(prev=>({...prev,paint:{...prev.paint,title:(e as CustomEvent).detail}}));
+    window.addEventListener("paint-exit",exit);window.addEventListener("paint-title",rename);
+    return ()=>{window.removeEventListener("solitaire-exit",quit);window.removeEventListener("paint-exit",exit);window.removeEventListener("paint-title",rename)};
+  },[closeWindow]);
 
   const openWindow = useCallback((id: DesktopAppId) => {
     setWindows(prev => {
@@ -362,7 +401,6 @@ const App: React.FC = () => {
           isOpen: true,
           isMinimized: false,
           zIndex: nextZ,
-          ...(id === 'winamp' ? { position: { x: 100, y: 100 } } : {})
         }
       };
     });
@@ -393,6 +431,7 @@ const App: React.FC = () => {
   }, [clampWindowFrame]);
 
   const toggleMaximize = useCallback((id: DesktopAppId) => {
+    if(id==="minesweeper")return;
     setWindows(prev => {
       const target = prev[id];
       if (!target) return prev;
@@ -452,58 +491,16 @@ const App: React.FC = () => {
   }, [isRecycleBinEmpty]);
 
   return (
-    <div
-      className="relative h-[100dvh] w-full overflow-hidden select-none bg-no-repeat bg-cover bg-center"
-      style={{
-        backgroundImage: 'url("https://upload.wikimedia.org/wikipedia/commons/2/21/Bliss_%28Windows_XP_wallpaper%29.jpg")',
-        backgroundColor: '#008080'
-      }}
-    >
-      <div className="absolute inset-x-0 top-0 bottom-12 overflow-y-auto px-3 py-4 sm:bottom-12 sm:px-4">
-        <div className="grid grid-cols-2 gap-4 sm:flex sm:w-max sm:flex-col sm:gap-6">
-        <DesktopIcon
-          icon={<img src="/mycomputericon.png" alt="My Computer" className="w-12 h-12 object-contain" draggable={false} />}
-          label="My Computer"
-          onDoubleClick={() => openWindow('my-computer')}
-        />
-        <DesktopIcon
-          icon={<img src="/internetexplorericon.png" alt="Internet Explorer" className="w-12 h-12 object-contain" draggable={false} />}
-          label="Internet Explorer"
-          onDoubleClick={() => openWindow('internet-explorer')}
-        />
-        <DesktopIcon
-          icon={<img src="/notepadicon.png" alt="About Me" className="w-12 h-12 object-contain" draggable={false} />}
-          label="About Me"
-          onDoubleClick={() => openWindow('about')}
-        />
-        <DesktopIcon
-          icon={<img src="/foldericon.png" alt="Projects" className="w-12 h-12 object-contain" draggable={false} />}
-          label="My Projects"
-          onDoubleClick={() => openWindow('projects')}
-        />
-        <DesktopIcon
-          icon={<img src="/foldericon.png" alt="Certificates" className="w-12 h-12 object-contain" draggable={false} />}
-          label="Certificates"
-          onDoubleClick={() => openWindow('certificates')}
-        />
-        <DesktopIcon
-          icon={<img src="/inboxicon.png" alt="Contact" className="w-12 h-12 object-contain" draggable={false} />}
-          label="Contact"
-          onDoubleClick={() => openWindow('contact')}
-        />
-        <DesktopIcon
-          icon={<img src="/winamplogo.png" alt="Winamp" className="w-12 h-12 object-contain" draggable={false} />}
-          label="Winamp"
-          onDoubleClick={() => openWindow('winamp')}
-        />
-        <DesktopIcon
-          icon={<RecycleBinIcon isEmpty={isRecycleBinEmpty} className="w-12 h-12" />}
-          label="Recycle Bin"
-          onDoubleClick={() => openWindow('trash')}
-        />
-        </div>
-      </div>
-
+    <Shell windows={windows} setWindows={setWindows} open={openWindow} empty={setIsRecycleBinEmpty} files={searchFiles} image={openImageViewer} desktop={{
+      "my-computer": <img src="/mycomputericon.png" alt="My Computer" className="w-12 h-12 object-contain" draggable={false} />,
+      "internet-explorer": <img src="/internetexplorericon.png" alt="Internet Explorer" className="w-12 h-12 object-contain" draggable={false} />,
+      "about": <img src="/notepadicon.png" alt="About Me" className="w-12 h-12 object-contain" draggable={false} />,
+      "projects": <img src="/foldericon.png" alt="Projects" className="w-12 h-12 object-contain" draggable={false} />,
+      "certificates": <img src="/foldericon.png" alt="Certificates" className="w-12 h-12 object-contain" draggable={false} />,
+      "contact": <img src="/inboxicon.png" alt="Contact" className="w-12 h-12 object-contain" draggable={false} />,
+      "winamp": <img src="/winamplogo.png" alt="Winamp" className="w-12 h-12 object-contain" draggable={false} />,
+      "trash": <RecycleBinIcon isEmpty={isRecycleBinEmpty} className="w-12 h-12" />,
+    }}>
       {(Object.values(windows) as WindowData[]).map((win) => {
         if (!win.isOpen) return null;
 
@@ -512,8 +509,8 @@ const App: React.FC = () => {
             <div key={win.id}>
               <WebampPlayer
                 isMinimized={win.isMinimized}
-                x={win.position.x}
-                y={win.position.y}
+                x={isMobile?0:win.position.x}
+                y={isMobile?0:win.position.y}
                 zIndex={win.zIndex}
                 onPlayerClose={handleWinampClose}
                 onPlayerMinimize={handleWinampMinimize}
@@ -522,12 +519,11 @@ const App: React.FC = () => {
           );
         }
 
-        if (win.isMinimized) return null;
-
         const clamped = clampWindowFrame(win);
-        const mobileWindow = isMobile && win.showChrome !== false;
+        const mobileWindow = isMobile && !win.fixedSize && win.showChrome !== false;
         const renderedWindow: WindowData = {
           ...win,
+          minSize: win.fixedSize ? clamped.size : win.minSize,
           position: mobileWindow ? { x: 0, y: 0 } : clamped.position,
           size: mobileWindow
             ? { width: viewport.width, height: desktopHeight }
@@ -541,20 +537,7 @@ const App: React.FC = () => {
             data={{
               ...renderedWindow,
               content:
-                win.id === 'my-computer'
-                  ? <MyComputerContent onOpenPaint={() => { openWindow('paint'); closeWindow('my-computer'); }} onOpenSolitaire={() => { openWindow('solitaire'); closeWindow('my-computer'); }} onOpenMinesweeper={() => { openWindow('minesweeper'); closeWindow('my-computer'); }} onOpenTetris={() => { openWindow('tetris'); closeWindow('my-computer'); }} />
-                  : win.id === 'projects'
-                    ? <ProjectsContent onOpenFolder={openWindow} />
-                  : win.id === 'projects-games'
-                    ? <ProjectGamesContent onOpenFolder={openWindow} />
-                  : win.id === 'projects-websites'
-                    ? <ProjectWebsitesContent />
-                  : win.id === 'projects-master-rng'
-                    ? <ProjectMasterRngContent onOpenImage={openImageViewer} />
-                  : win.id === 'projects-avocado-clicker'
-                    ? <ProjectAvocadoClickerContent onOpenImage={openImageViewer} />
-                  : win.id === 'projects-platform-bouncer'
-                    ? <ProjectPlatformBouncerContent onOpenImage={openImageViewer} />
+                projectWindows[win.id] ? <ClassicFolderView items={projectWindows[win.id]} />
                     : win.id === 'image-viewer' && activeImage
                       ? <ImageViewerContent title={activeImage.title} src={activeImage.src} />
                   : win.id === 'trash'
@@ -573,120 +556,35 @@ const App: React.FC = () => {
 
       <Taskbar
         windows={Object.values(windows) as WindowData[]}
-        onAppClick={(id) => {
-          const appId = id as DesktopAppId;
-          const target = windows[appId];
-
-          if (appId === 'winamp') {
-            if (!target.isOpen) {
-              openWindow('winamp');
-            } else {
-              toggleMinimize('winamp');
-            }
-            return;
-          }
-
-          if (target.isMinimized || !target.isOpen) {
-            openWindow(appId);
-          } else {
-            toggleMinimize(appId);
-          }
+        onAppClick={id => {
+          const top=Object.values(windows).filter(w=>w.isOpen&&!w.isMinimized).sort((a,b)=>b.zIndex-a.zIndex)[0];
+          if(top?.id===id||windows[id as DesktopAppId].isMinimized)toggleMinimize(id as DesktopAppId);
+          else bringToFront(id as DesktopAppId);
         }}
       />
-    </div>
+    </Shell>
   );
 };
 
-interface MyComputerContentProps {
-  onOpenPaint: () => void;
-  onOpenSolitaire: () => void;
-  onOpenMinesweeper: () => void;
-  onOpenTetris: () => void;
+function MyComputerContent(){
+  const {names,run,context,details}=useShell();
+  const items:[string,React.ReactNode][]=[
+    ["floppy",<Diskcopy1 variant="32x32_4" className="w-10 h-10"/>],
+    ["drive",<Drvspace4 variant="32x32_4" className="w-10 h-10"/>],
+    ["cd",<CdMusic variant="32x32_4" className="w-10 h-10"/>],
+    ["panel",<Controls3000 variant="32x32_4" className="w-10 h-10"/>],
+    ["paint",<Brush variant="32x32_4" className="w-12 h-12"/>],
+    ["solitaire",<SolitaireIcon className="w-12 h-12"/>],
+    ["minesweeper",<Winmine1 variant="32x32_4" className="w-12 h-12"/>],
+    ["chess",<img src="/chess.svg" alt="" className="w-12 h-12"/>],
+    ["tetris",<img src="/tetrris.png" alt="" className="w-12 h-12 object-contain"/>]
+  ];
+  return <div className="classic-files grid h-full grid-cols-2 content-start gap-4 overflow-auto bg-white p-2 win95-bevel-inset sm:grid-cols-4">
+    {items.map(([id,icon],i)=><button type="button" key={id} onClick={()=>run(id)} onDoubleClick={id==="cd"?()=>run("mp3-0"):undefined} onContextMenu={e=>context(e,id)} className="flex flex-col items-center gap-1 hover:bg-blue-100 p-2 text-[11px]">
+      {icon}<span>{names[id]}</span>{details&&<span className="ml-auto">{i<3?"Virtual drive":i===3?"Settings":"Application"}</span>}
+    </button>)}
+  </div>;
 }
-
-const MyComputerContent: React.FC<MyComputerContentProps> = ({ onOpenPaint, onOpenSolitaire, onOpenMinesweeper, onOpenTetris }) => (
-  <div className="grid h-full grid-cols-2 content-start gap-4 overflow-auto bg-white p-2 win95-bevel-inset sm:grid-cols-4">
-    {[
-      { icon: <Diskcopy1 variant="32x32_4" className="w-10 h-10" />, label: '3� Floppy (A:)' },
-      { icon: <Drvspace4 variant="32x32_4" className="w-10 h-10" />, label: 'Hard Drive (C:)' },
-      { icon: <CdMusic variant="32x32_4" className="w-10 h-10" />, label: 'Audio CD (D:)' },
-      { icon: <Controls3000 variant="32x32_4" className="w-10 h-10" />, label: 'Control Panel' }
-    ].map((item, i) => (
-      <div key={i} className="flex flex-col items-center gap-1 cursor-pointer hover:bg-blue-100 p-2">
-        <span className="w-10 h-10 flex items-center justify-center">{item.icon}</span>
-        <span className="text-[11px] text-center">{item.label}</span>
-      </div>
-    ))}
-    <button
-      type="button"
-      onDoubleClick={onOpenPaint}
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpenPaint();
-      }}
-      onMouseDown={(e) => e.stopPropagation()}
-      className="flex flex-col items-center gap-1 cursor-pointer hover:bg-blue-100 p-2 text-left"
-    >
-      <Brush variant="32x32_4" className="w-12 h-12" />
-      <span className="text-[11px] text-center">Paint</span>
-    </button>
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpenSolitaire();
-      }}
-      onMouseDown={(e) => e.stopPropagation()}
-      className="flex flex-col items-center gap-1 cursor-pointer hover:bg-blue-100 p-2 text-left"
-    >
-      <SolitaireIcon className="w-12 h-12" />
-      <span className="text-[11px] text-center">Solitaire</span>
-    </button>
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpenMinesweeper();
-      }}
-      onMouseDown={(e) => e.stopPropagation()}
-      className="flex flex-col items-center gap-1 cursor-pointer hover:bg-blue-100 p-2 text-left"
-    >
-      <Winmine1 variant="32x32_4" className="w-12 h-12" />
-      <span className="text-[11px] text-center">Minesweeper</span>
-    </button>
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpenTetris();
-      }}
-      onMouseDown={(e) => e.stopPropagation()}
-      className="flex flex-col items-center gap-1 cursor-pointer hover:bg-blue-100 p-2 text-left"
-    >
-      <img src="/tetrris.png" alt="Tetris" className="w-12 h-12 object-contain" draggable={false} />
-      <span className="text-[11px] text-center">Tetris</span>
-    </button>
-  </div>
-);
-
-type PaintToolId = 'pencil' | 'brush' | 'eraser' | 'line' | 'rect' | 'ellipse' | 'fill' | 'picker' | 'clear';
-
-interface PaintTool {
-  id: PaintToolId;
-  label: string;
-}
-
-const paintTools: PaintTool[] = [
-  { id: 'pencil', label: '\u270F\uFE0F' },
-  { id: 'brush', label: '\uD83D\uDD8C\uFE0F' },
-  { id: 'eraser', label: '\uD83E\uDDFD' },
-  { id: 'line', label: '\uD83D\uDCCF' },
-  { id: 'rect', label: '\u25AD' },
-  { id: 'ellipse', label: '\u2B55' },
-  { id: 'fill', label: '\uD83E\uDEA3' },
-  { id: 'picker', label: '\uD83D\uDC89' },
-  { id: 'clear', label: '\uD83D\uDDD1\uFE0F' }
-];
 
 type TetrisPieceType = 'I' | 'O' | 'T' | 'S' | 'Z' | 'J' | 'L';
 type TetrisCell = TetrisPieceType | 'locked';
@@ -851,6 +749,7 @@ const TetrisBlock: React.FC<{ cell: TetrisCell }> = ({ cell }) => {
 };
 
 const TetrisContent: React.FC = () => {
+  const focused=useShell().active==="tetris";
   const [game, setGame] = useState<TetrisState>(() => createInitialTetrisState());
   const [isGameMenuOpen, setIsGameMenuOpen] = useState(false);
   const [isCompactLayout, setIsCompactLayout] = useState(
@@ -949,7 +848,7 @@ const TetrisContent: React.FC = () => {
   }, [lockCurrentPiece]);
 
   useEffect(() => {
-    if (game.isGameOver || game.isPaused) return undefined;
+    if (!focused || game.isGameOver || game.isPaused) return undefined;
 
     const dropDelay = Math.max(120, TETRIS_DROP_BASE - (game.level - 1) * 45);
     const timer = window.setInterval(() => {
@@ -957,9 +856,10 @@ const TetrisContent: React.FC = () => {
     }, dropDelay);
 
     return () => window.clearInterval(timer);
-  }, [game.isGameOver, game.isPaused, game.level, movePiece]);
+  }, [focused,game.isGameOver, game.isPaused, game.level, movePiece]);
 
   useEffect(() => {
+    if(!focused)return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (game.isGameOver) {
         if (event.key === 'Enter') restartGame();
@@ -1005,7 +905,7 @@ const TetrisContent: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [game.isGameOver, hardDrop, movePiece, restartGame, rotatePiece]);
+  }, [focused,game.isGameOver, hardDrop, movePiece, restartGame, rotatePiece]);
 
   const boardWithPiece = React.useMemo(() => {
     const nextBoard = game.board.map((row) => [...row]);
@@ -1226,764 +1126,6 @@ const TetrisContent: React.FC = () => {
   );
 };
 
-const PaintContent: React.FC = () => {
-  const canvasRef = React.useRef<HTMLCanvasElement>(null);
-  const [activeTool, setActiveTool] = useState<PaintToolId>('pencil');
-  const [primaryColor, setPrimaryColor] = useState('#000000');
-  const [secondaryColor, setSecondaryColor] = useState('#ffffff');
-  const [status, setStatus] = useState('Pencil ready');
-
-  const isDrawingRef = React.useRef(false);
-  const startPointRef = React.useRef<{ x: number; y: number } | null>(null);
-  const lastPointRef = React.useRef<{ x: number; y: number } | null>(null);
-  const snapshotRef = React.useRef<ImageData | null>(null);
-  const strokeColorRef = React.useRef(primaryColor);
-
-  const paletteRows = [
-    ['#000000', '#7f7f7f', '#7f0000', '#7f7f00', '#007f00', '#007f7f', '#00007f', '#7f007f', '#7f3f00', '#3f3f3f', '#003f7f', '#003f3f', '#7f0000', '#ff7f3f'],
-    ['#ffffff', '#c0c0c0', '#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#ffff7f', '#7fff7f', '#7fffff', '#7f7fff', '#ff007f', '#ff9f5f']
-  ] as const;
-
-  const toolLabel: Record<PaintToolId, string> = {
-    pencil: 'Pencil',
-    brush: 'Brush',
-    eraser: 'Eraser',
-    line: 'Line',
-    rect: 'Rectangle',
-    ellipse: 'Ellipse',
-    fill: 'Fill',
-    picker: 'Color Picker',
-    clear: 'Clear'
-  };
-
-  const getContext = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    return { canvas, ctx };
-  };
-
-  const getPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY
-    };
-  };
-
-  const drawStroke = (
-    ctx: CanvasRenderingContext2D,
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-    color: string,
-    width: number
-  ) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(from.x, from.y);
-    ctx.lineTo(to.x, to.y);
-    ctx.stroke();
-  };
-
-  const drawShapePreview = (
-    ctx: CanvasRenderingContext2D,
-    tool: PaintToolId,
-    start: { x: number; y: number },
-    end: { x: number; y: number },
-    color: string
-  ) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    if (tool === 'line') {
-      ctx.moveTo(start.x, start.y);
-      ctx.lineTo(end.x, end.y);
-    } else if (tool === 'rect') {
-      const w = end.x - start.x;
-      const h = end.y - start.y;
-      ctx.rect(start.x, start.y, w, h);
-    } else if (tool === 'ellipse') {
-      const centerX = (start.x + end.x) / 2;
-      const centerY = (start.y + end.y) / 2;
-      const radiusX = Math.abs(end.x - start.x) / 2;
-      const radiusY = Math.abs(end.y - start.y) / 2;
-      ctx.ellipse(centerX, centerY, radiusX, radiusY, 0, 0, Math.PI * 2);
-    }
-    ctx.stroke();
-  };
-
-  React.useEffect(() => {
-    const init = getContext();
-    if (!init) return;
-    const { canvas, ctx } = init;
-    if (canvas.dataset.ready === '1') return;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    canvas.dataset.ready = '1';
-  }, []);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const init = getContext();
-    if (!init) return;
-    const { canvas, ctx } = init;
-    const point = getPoint(e);
-    const buttonColor = e.button === 2 ? secondaryColor : primaryColor;
-    strokeColorRef.current = buttonColor;
-
-    if (activeTool === 'fill') {
-      ctx.fillStyle = buttonColor;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      setStatus(`Canvas filled with ${buttonColor}`);
-      return;
-    }
-
-    if (activeTool === 'clear') {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      setStatus('Canvas cleared');
-      return;
-    }
-
-    if (activeTool === 'picker') {
-      const px = Math.max(0, Math.min(canvas.width - 1, Math.floor(point.x)));
-      const py = Math.max(0, Math.min(canvas.height - 1, Math.floor(point.y)));
-      const data = ctx.getImageData(px, py, 1, 1).data;
-      const hex = `#${data[0].toString(16).padStart(2, '0')}${data[1].toString(16).padStart(2, '0')}${data[2].toString(16).padStart(2, '0')}`;
-      if (e.button === 2) {
-        setSecondaryColor(hex);
-      } else {
-        setPrimaryColor(hex);
-      }
-      setStatus(`Picked ${hex}`);
-      return;
-    }
-
-    isDrawingRef.current = true;
-    startPointRef.current = point;
-    lastPointRef.current = point;
-    snapshotRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-    if (activeTool === 'pencil' || activeTool === 'brush' || activeTool === 'eraser') {
-      const width = activeTool === 'pencil' ? 1 : activeTool === 'brush' ? 4 : 12;
-      const color = activeTool === 'eraser' ? '#ffffff' : buttonColor;
-      drawStroke(ctx, point, point, color, width);
-    }
-
-    try {
-      canvas.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore unsupported capture environments.
-    }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current) return;
-    const init = getContext();
-    if (!init) return;
-    const { canvas, ctx } = init;
-    const point = getPoint(e);
-    const lastPoint = lastPointRef.current ?? point;
-    const startPoint = startPointRef.current ?? point;
-
-    if (activeTool === 'pencil' || activeTool === 'brush' || activeTool === 'eraser') {
-      const width = activeTool === 'pencil' ? 1 : activeTool === 'brush' ? 4 : 12;
-      const color = activeTool === 'eraser' ? '#ffffff' : strokeColorRef.current;
-      drawStroke(ctx, lastPoint, point, color, width);
-    } else if (activeTool === 'line' || activeTool === 'rect' || activeTool === 'ellipse') {
-      if (snapshotRef.current) {
-        ctx.putImageData(snapshotRef.current, 0, 0);
-      }
-      drawShapePreview(ctx, activeTool, startPoint, point, strokeColorRef.current);
-    }
-
-    lastPointRef.current = point;
-  };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current) return;
-    isDrawingRef.current = false;
-    startPointRef.current = null;
-    lastPointRef.current = null;
-    snapshotRef.current = null;
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // Ignore unsupported capture environments.
-    }
-  };
-
-  return (
-    <div className="bg-[#c0c0c0] h-full flex flex-col p-1 gap-1 min-h-0">
-      <div className="flex gap-1 flex-1 min-h-0">
-        <div className="w-14 bg-[#c0c0c0] win95-bevel-inset p-1 grid grid-cols-2 gap-1 content-start">
-          {paintTools.map((tool) => (
-            <button
-              key={tool.id}
-              type="button"
-              className={`h-6 text-sm leading-none ${activeTool === tool.id ? 'win95-bevel-inset bg-[#b8b8b8]' : 'bg-[#c0c0c0] win95-bevel win95-button'}`}
-              onClick={() => {
-                setActiveTool(tool.id);
-                setStatus(`${toolLabel[tool.id]} selected`);
-              }}
-              aria-label={toolLabel[tool.id]}
-              title={toolLabel[tool.id]}
-            >
-              {tool.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex-1 win95-bevel-inset bg-white relative overflow-auto min-h-0 p-1">
-          <canvas
-            ref={canvasRef}
-            width={1000}
-            height={640}
-            className="bg-white border border-[#7f7f7f] w-full h-full touch-none"
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={handlePointerUp}
-            onContextMenu={(e) => e.preventDefault()}
-          />
-        </div>
-      </div>
-
-      <div className="win95-bevel-inset bg-[#c0c0c0] p-1 flex items-center gap-2">
-        <div className="relative w-11 h-9 win95-bevel-inset bg-[#c0c0c0] shrink-0">
-          <button
-            type="button"
-            className="absolute left-1 top-1 w-5 h-5 border border-black shadow-[inset_1px_1px_0_#ffffff,inset_-1px_-1px_0_#808080]"
-            style={{ backgroundColor: primaryColor }}
-            title={`Primary color ${primaryColor}`}
-            onClick={() => {
-              setPrimaryColor(secondaryColor);
-              setSecondaryColor(primaryColor);
-            }}
-            aria-label="Primary color square"
-          />
-          <button
-            type="button"
-            className="absolute right-1 bottom-1 w-5 h-5 border border-black shadow-[inset_1px_1px_0_#ffffff,inset_-1px_-1px_0_#808080]"
-            style={{ backgroundColor: secondaryColor }}
-            title={`Secondary color ${secondaryColor}`}
-            onClick={() => {
-              setPrimaryColor(secondaryColor);
-              setSecondaryColor(primaryColor);
-            }}
-            aria-label="Secondary color square"
-          />
-        </div>
-        <div className="flex flex-col gap-[2px]">
-          {paletteRows.map((row, rowIndex) => (
-            <div key={rowIndex} className="flex items-center gap-[2px]">
-              {row.map((color, colorIndex) => (
-                <button
-                  key={`${rowIndex}-${colorIndex}-${color}`}
-                  type="button"
-                  className={`w-4 h-4 border border-black shadow-[inset_1px_1px_0_#ffffff,inset_-1px_-1px_0_#808080] ${primaryColor === color ? 'outline outline-1 outline-blue-900' : ''}`}
-                  style={{ backgroundColor: color }}
-                  aria-label={`Color ${color}`}
-                  title={`${color} (left click primary, right click secondary)`}
-                  onClick={() => setPrimaryColor(color)}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setSecondaryColor(color);
-                  }}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="win95-bevel bg-[#dfdfdf] px-2 py-0.5 text-[11px]">
-        Tool: {toolLabel[activeTool]} | Left: {primaryColor} | Right: {secondaryColor} | {status}
-      </div>
-    </div>
-  );
-};
-
-type CardSuit = 'hearts' | 'diamonds' | 'clubs' | 'spades';
-
-interface SolitaireCard {
-  id: string;
-  suit: CardSuit;
-  rank: number;
-  faceUp: boolean;
-}
-
-interface SolitaireState {
-  stock: SolitaireCard[];
-  waste: SolitaireCard[];
-  foundations: Record<CardSuit, SolitaireCard[]>;
-  tableau: SolitaireCard[][];
-  won: boolean;
-}
-
-type DragCardSource =
-  | { source: 'waste' }
-  | { source: 'foundation'; suit: CardSuit }
-  | { source: 'tableau'; pile: number; index: number };
-
-const cardSuits: CardSuit[] = ['hearts', 'diamonds', 'clubs', 'spades'];
-
-const suitSymbol: Record<CardSuit, string> = {
-  hearts: '\u2665',
-  diamonds: '\u2666',
-  clubs: '\u2663',
-  spades: '\u2660'
-};
-
-const isCardRed = (suit: CardSuit): boolean => suit === 'hearts' || suit === 'diamonds';
-
-const rankLabel = (rank: number): string => {
-  if (rank === 1) return 'A';
-  if (rank === 11) return 'J';
-  if (rank === 12) return 'Q';
-  if (rank === 13) return 'K';
-  return String(rank);
-};
-
-const pipLayouts: Record<number, Array<{ x: string; y: string }>> = {
-  1: [{ x: '50%', y: '50%' }],
-  2: [{ x: '50%', y: '24%' }, { x: '50%', y: '76%' }],
-  3: [{ x: '50%', y: '20%' }, { x: '50%', y: '50%' }, { x: '50%', y: '80%' }],
-  4: [{ x: '30%', y: '24%' }, { x: '70%', y: '24%' }, { x: '30%', y: '76%' }, { x: '70%', y: '76%' }],
-  5: [{ x: '30%', y: '24%' }, { x: '70%', y: '24%' }, { x: '50%', y: '50%' }, { x: '30%', y: '76%' }, { x: '70%', y: '76%' }],
-  6: [{ x: '30%', y: '22%' }, { x: '70%', y: '22%' }, { x: '30%', y: '50%' }, { x: '70%', y: '50%' }, { x: '30%', y: '78%' }, { x: '70%', y: '78%' }],
-  7: [{ x: '30%', y: '20%' }, { x: '70%', y: '20%' }, { x: '50%', y: '34%' }, { x: '30%', y: '50%' }, { x: '70%', y: '50%' }, { x: '30%', y: '78%' }, { x: '70%', y: '78%' }],
-  8: [{ x: '30%', y: '18%' }, { x: '70%', y: '18%' }, { x: '30%', y: '38%' }, { x: '70%', y: '38%' }, { x: '30%', y: '60%' }, { x: '70%', y: '60%' }, { x: '30%', y: '82%' }, { x: '70%', y: '82%' }],
-  9: [{ x: '30%', y: '16%' }, { x: '70%', y: '16%' }, { x: '30%', y: '34%' }, { x: '70%', y: '34%' }, { x: '50%', y: '50%' }, { x: '30%', y: '66%' }, { x: '70%', y: '66%' }, { x: '30%', y: '84%' }, { x: '70%', y: '84%' }],
-  10: [{ x: '30%', y: '14%' }, { x: '70%', y: '14%' }, { x: '30%', y: '30%' }, { x: '70%', y: '30%' }, { x: '30%', y: '48%' }, { x: '70%', y: '48%' }, { x: '30%', y: '66%' }, { x: '70%', y: '66%' }, { x: '30%', y: '84%' }, { x: '70%', y: '84%' }]
-};
-
-const faceRoyalSymbol: Record<number, string> = {
-  11: '\u2694',
-  12: '\u2655',
-  13: '\u2654'
-};
-
-const SolitaireCardFace: React.FC<{ card: SolitaireCard }> = ({ card }) => {
-  const colorClass = isCardRed(card.suit) ? 'text-red-600' : 'text-black';
-  const isFaceCard = card.rank >= 11;
-  const pips = pipLayouts[card.rank] ?? [];
-  return (
-    <span className={`relative w-full h-full block ${colorClass} font-['Times_New_Roman',serif]`}>
-      <span className="absolute top-1 left-1 z-20 text-[15px] leading-none font-bold">
-        {rankLabel(card.rank)}
-      </span>
-      <span className="absolute top-1 right-1 z-20 text-[15px] leading-none">
-        {suitSymbol[card.suit]}
-      </span>
-      <span className="absolute bottom-1 right-1 z-20 text-[14px] leading-none -rotate-180">
-        {rankLabel(card.rank)}{suitSymbol[card.suit]}
-      </span>
-      {isFaceCard ? (
-        <span className="absolute z-10 left-2 right-2 top-6 bottom-6 border border-black/50 bg-[repeating-linear-gradient(0deg,#f3ecd3_0px,#f3ecd3_5px,#efe5c3_5px,#efe5c3_10px)] flex flex-col items-center justify-center">
-          <span className="text-[13px] leading-none font-bold">{rankLabel(card.rank)}</span>
-          <span className="text-[26px] leading-none">{faceRoyalSymbol[card.rank]}</span>
-          <span className="text-[20px] leading-none">{suitSymbol[card.suit]}</span>
-        </span>
-      ) : (
-        <>
-          {pips.map((pip, index) => (
-            <span
-              key={`${card.id}-pip-${index}`}
-              className="absolute text-[18px] leading-none"
-              style={{ left: pip.x, top: pip.y, transform: 'translate(-50%, -50%)' }}
-            >
-              {suitSymbol[card.suit]}
-            </span>
-          ))}
-        </>
-      )}
-    </span>
-  );
-};
-
-const shuffleCards = (cards: SolitaireCard[]): SolitaireCard[] => {
-  const next = [...cards];
-  for (let i = next.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [next[i], next[j]] = [next[j], next[i]];
-  }
-  return next;
-};
-
-const createInitialSolitaireState = (): SolitaireState => {
-  const freshDeck = shuffleCards(
-    cardSuits.flatMap((suit) =>
-      Array.from({ length: 13 }, (_, index) => ({
-        id: `${suit}-${index + 1}-${Math.random().toString(36).slice(2, 8)}`,
-        suit,
-        rank: index + 1,
-        faceUp: false
-      }))
-    )
-  );
-
-  const tableau: SolitaireCard[][] = Array.from({ length: 7 }, () => []);
-
-  for (let pile = 0; pile < 7; pile += 1) {
-    for (let depth = 0; depth <= pile; depth += 1) {
-      const drawn = freshDeck.pop();
-      if (!drawn) continue;
-      tableau[pile].push({ ...drawn, faceUp: depth === pile });
-    }
-  }
-
-  const stock = freshDeck.map((card) => ({ ...card, faceUp: false }));
-
-  return {
-    stock,
-    waste: [],
-    foundations: {
-      hearts: [],
-      diamonds: [],
-      clubs: [],
-      spades: []
-    },
-    tableau,
-    won: false
-  };
-};
-
-const canMoveToFoundation = (card: SolitaireCard, foundation: SolitaireCard[]): boolean => {
-  const top = foundation[foundation.length - 1];
-  if (!top) return card.rank === 1;
-  return card.suit === top.suit && card.rank === top.rank + 1;
-};
-
-const canMoveToTableau = (card: SolitaireCard, pile: SolitaireCard[]): boolean => {
-  const top = pile[pile.length - 1];
-  if (!top) return card.rank === 13;
-  return isCardRed(card.suit) !== isCardRed(top.suit) && card.rank === top.rank - 1;
-};
-
-const SolitaireContent: React.FC = () => {
-  const [game, setGame] = useState<SolitaireState>(() => createInitialSolitaireState());
-  const [dragSource, setDragSource] = useState<DragCardSource | null>(null);
-  const [status, setStatus] = useState('Click deck to draw. Drag cards to tableau/foundation.');
-
-  const drawFromStock = () => {
-    setGame((prev) => {
-      if (prev.stock.length > 0) {
-        const stock = [...prev.stock];
-        const drawn = stock.pop();
-        if (!drawn) return prev;
-        return {
-          ...prev,
-          stock,
-          waste: [...prev.waste, { ...drawn, faceUp: true }]
-        };
-      }
-
-      if (prev.waste.length === 0) return prev;
-
-      const recycled = [...prev.waste]
-        .reverse()
-        .map((card) => ({ ...card, faceUp: false }));
-
-      return {
-        ...prev,
-        stock: recycled,
-        waste: []
-      };
-    });
-    setDragSource(null);
-    setStatus('Deck updated.');
-  };
-
-  const moveToFoundation = (source: DragCardSource, targetSuit: CardSuit) => {
-    let moved = false;
-
-    setGame((prev) => {
-      const next: SolitaireState = {
-        ...prev,
-        stock: [...prev.stock],
-        waste: [...prev.waste],
-        foundations: {
-          hearts: [...prev.foundations.hearts],
-          diamonds: [...prev.foundations.diamonds],
-          clubs: [...prev.foundations.clubs],
-          spades: [...prev.foundations.spades]
-        },
-        tableau: prev.tableau.map((pile) => [...pile])
-      };
-
-      let movingCard: SolitaireCard | null = null;
-
-      if (source.source === 'waste') {
-        movingCard = next.waste[next.waste.length - 1] ?? null;
-      } else if (source.source === 'foundation') {
-        movingCard = next.foundations[source.suit][next.foundations[source.suit].length - 1] ?? null;
-      } else {
-        const pile = next.tableau[source.pile];
-        if (source.index !== pile.length - 1) return prev;
-        movingCard = pile[source.index] ?? null;
-      }
-
-      if (!movingCard || movingCard.suit !== targetSuit) return prev;
-      if (!canMoveToFoundation(movingCard, next.foundations[targetSuit])) return prev;
-
-      if (source.source === 'waste') {
-        next.waste.pop();
-      } else if (source.source === 'foundation') {
-        next.foundations[source.suit].pop();
-      } else {
-        next.tableau[source.pile] = next.tableau[source.pile].slice(0, source.index);
-        const newTop = next.tableau[source.pile][next.tableau[source.pile].length - 1];
-        if (newTop && !newTop.faceUp) newTop.faceUp = true;
-      }
-
-      next.foundations[targetSuit].push({ ...movingCard, faceUp: true });
-      moved = true;
-      return next;
-    });
-
-    if (moved) {
-      setDragSource(null);
-      setStatus(`Moved to ${targetSuit} foundation.`);
-      return true;
-    }
-    return false;
-  };
-
-  const moveToTableau = (source: DragCardSource, targetPile: number) => {
-    let moved = false;
-
-    setGame((prev) => {
-      const next: SolitaireState = {
-        ...prev,
-        stock: [...prev.stock],
-        waste: [...prev.waste],
-        foundations: {
-          hearts: [...prev.foundations.hearts],
-          diamonds: [...prev.foundations.diamonds],
-          clubs: [...prev.foundations.clubs],
-          spades: [...prev.foundations.spades]
-        },
-        tableau: prev.tableau.map((pile) => [...pile])
-      };
-
-      let movingCards: SolitaireCard[] = [];
-
-      if (source.source === 'waste') {
-        const top = next.waste[next.waste.length - 1];
-        if (!top) return prev;
-        movingCards = [{ ...top, faceUp: true }];
-      } else if (source.source === 'foundation') {
-        const pile = next.foundations[source.suit];
-        const top = pile[pile.length - 1];
-        if (!top) return prev;
-        movingCards = [{ ...top, faceUp: true }];
-      } else {
-        if (source.pile === targetPile) return prev;
-        const pile = next.tableau[source.pile];
-        movingCards = pile.slice(source.index).map((card) => ({ ...card, faceUp: true }));
-        if (movingCards.length === 0) return prev;
-      }
-
-      if (!canMoveToTableau(movingCards[0], next.tableau[targetPile])) return prev;
-
-      if (source.source === 'waste') {
-        next.waste.pop();
-      } else if (source.source === 'foundation') {
-        next.foundations[source.suit].pop();
-      } else {
-        next.tableau[source.pile] = next.tableau[source.pile].slice(0, source.index);
-        const newTop = next.tableau[source.pile][next.tableau[source.pile].length - 1];
-        if (newTop && !newTop.faceUp) newTop.faceUp = true;
-      }
-
-      next.tableau[targetPile].push(...movingCards);
-      moved = true;
-      return next;
-    });
-
-    if (moved) {
-      setDragSource(null);
-      setStatus(`Moved to tableau ${targetPile + 1}.`);
-      return true;
-    }
-    return false;
-  };
-
-  const handleTableauCardClick = (pileIndex: number, cardIndex: number) => {
-    const pile = game.tableau[pileIndex];
-    const card = pile[cardIndex];
-    if (!card) return;
-
-    if (!card.faceUp) {
-      if (cardIndex === pile.length - 1 && !selection) {
-        setGame((prev) => {
-          const next = { ...prev, tableau: prev.tableau.map((col) => [...col]) };
-          const top = next.tableau[pileIndex][next.tableau[pileIndex].length - 1];
-          if (top) top.faceUp = true;
-          return next;
-        });
-        setStatus('Card flipped.');
-      }
-    }
-  };
-
-  const onCardDragStart = (e: React.DragEvent, source: DragCardSource, label: string) => {
-    setDragSource(source);
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', label);
-    setStatus(`Dragging ${label}...`);
-  };
-
-  const handleFoundationDrop = (targetSuit: CardSuit) => {
-    if (!dragSource) return;
-    const moved = moveToFoundation(dragSource, targetSuit);
-    if (!moved) setStatus('Invalid move.');
-  };
-
-  const handleTableauDrop = (targetPile: number) => {
-    if (!dragSource) return;
-    const moved = moveToTableau(dragSource, targetPile);
-    if (!moved) setStatus('Invalid move.');
-  };
-
-  React.useEffect(() => {
-    const won = cardSuits.every((suit) => game.foundations[suit].length === 13);
-    if (won && !game.won) {
-      setGame((prev) => ({ ...prev, won: true }));
-      setStatus('You won!');
-      setDragSource(null);
-    }
-  }, [game]);
-
-  return (
-    <div className="h-full min-h-0 bg-[#008000] p-2 flex flex-col gap-2">
-      <div className="win95-bevel bg-[#c0c0c0] px-2 py-1 flex items-center gap-2 text-[11px]">
-        <button
-          type="button"
-          className="win95-bevel win95-button px-2 py-0.5"
-          onClick={() => {
-            setGame(createInitialSolitaireState());
-            setDragSource(null);
-            setStatus('New game started.');
-          }}
-        >
-          New Game
-        </button>
-        <span>{dragSource ? 'Dragging card...' : 'Ready'}</span>
-      </div>
-
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <button
-            type="button"
-            onClick={drawFromStock}
-            className="w-[78px] h-[108px] win95-bevel-inset flex items-center justify-center text-white bg-[#003bb3] border border-black"
-          >
-            {game.stock.length > 0 ? `${game.stock.length}` : '?'}
-          </button>
-          <button
-            type="button"
-            draggable={game.waste.length > 0}
-            onDragStart={(e) => onCardDragStart(e, { source: 'waste' }, 'waste card')}
-            onDragEnd={() => setDragSource(null)}
-            className={`w-[78px] h-[108px] win95-bevel-inset border border-black flex items-center justify-center text-2xl ${game.waste.length === 0 ? 'bg-[#0f8a0f]' : 'bg-white'}`}
-          >
-            {game.waste.length > 0 ? (
-              <SolitaireCardFace card={game.waste[game.waste.length - 1]} />
-            ) : (
-              <span className="text-[#0a500a]">.</span>
-            )}
-          </button>
-        </div>
-
-        <div className="flex items-start gap-3">
-          {cardSuits.map((suit) => {
-            const pile = game.foundations[suit];
-            const top = pile[pile.length - 1];
-            const selectedFoundation = dragSource?.source === 'foundation' && dragSource.suit === suit;
-            return (
-              <button
-                key={suit}
-                type="button"
-                draggable={pile.length > 0}
-                onDragStart={(e) => onCardDragStart(e, { source: 'foundation', suit }, `${suit} foundation card`)}
-                onDragEnd={() => setDragSource(null)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => handleFoundationDrop(suit)}
-                className={`w-[78px] h-[108px] win95-bevel-inset border border-black flex items-center justify-center text-2xl ${top ? 'bg-white' : 'bg-[#0f8a0f]'} ${selectedFoundation ? 'outline outline-2 outline-yellow-300' : ''}`}
-              >
-                {top ? (
-                  <SolitaireCardFace card={top} />
-                ) : (
-                  <span className={isCardRed(suit) ? 'text-red-700/40' : 'text-black/40'}>{suitSymbol[suit]}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex-1 min-h-0 flex gap-3 items-start">
-        {game.tableau.map((pile, pileIndex) => (
-          <button
-            key={pileIndex}
-            type="button"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={() => handleTableauDrop(pileIndex)}
-            className="relative flex-1 min-w-[100px] h-full win95-bevel-inset border border-black bg-[#0f8a0f] text-left"
-          >
-            {pile.length === 0 && (
-              <div className="absolute left-3 top-3 w-[78px] h-[108px] border border-dashed border-black/30" />
-            )}
-            {pile.map((card, cardIndex) => {
-              return (
-                <span
-                  key={card.id}
-                  role="button"
-                  tabIndex={0}
-                  draggable={card.faceUp}
-                  onDragStart={(e) => onCardDragStart(e, { source: 'tableau', pile: pileIndex, index: cardIndex }, 'tableau card')}
-                  onDragEnd={() => setDragSource(null)}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleTableauCardClick(pileIndex, cardIndex);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleTableauCardClick(pileIndex, cardIndex);
-                    }
-                  }}
-                  className={`absolute left-3 w-[78px] h-[108px] border border-black flex items-center justify-center text-2xl ${card.faceUp ? 'bg-white' : 'bg-[#003bb3] text-transparent'}`}
-                  style={{ top: `${12 + cardIndex * 24}px` }}
-                >
-                  {card.faceUp ? (
-                    <SolitaireCardFace card={card} />
-                  ) : (
-                    '#'
-                  )}
-                </span>
-              );
-            })}
-          </button>
-        ))}
-      </div>
-
-      <div className="win95-bevel bg-[#dfdfdf] px-2 py-0.5 text-[11px]">
-        {status} {game.won ? 'All foundations completed.' : ''}
-      </div>
-    </div>
-  );
-};
-
 interface RecycleBinContentProps {
   isEmpty: boolean;
   onEmptyBin: () => void;
@@ -2001,14 +1143,16 @@ const recycleBinItems = [
   { name: 'README_pls_ignore.me', type: 'File', date: '12/31/1999' }
 ];
 
-const RecycleBinContent: React.FC<RecycleBinContentProps> = ({ isEmpty, onEmptyBin }) => (
+const RecycleBinContent: React.FC<RecycleBinContentProps> = ({ isEmpty }) => {
+  const {run}=useShell();
+  return (
   <div className="bg-white win95-bevel-inset h-full p-2 flex flex-col text-[11px]">
     <div className="win95-bevel bg-[#dfdfdf] px-2 py-1 mb-2 flex items-center justify-between gap-2">
       <span>{isEmpty ? '0 object(s) | 0 bytes' : `${recycleBinItems.length} object(s) | 1.44 MB`}</span>
       <button
         type="button"
         className="win95-bevel win95-button px-2 py-0.5 disabled:opacity-60"
-        onClick={onEmptyBin}
+        onClick={()=>run("empty")}
         disabled={isEmpty}
       >
         Empty Recycle Bin
@@ -2022,15 +1166,15 @@ const RecycleBinContent: React.FC<RecycleBinContentProps> = ({ isEmpty, onEmptyB
     <div className="overflow-auto flex-1">
       {isEmpty ? (
         <div className="h-full flex items-center justify-center text-[#5f5f5f]">
-          The Recycle Bin is empty.
+          The Recycle Bin is empty. <button className="win95-bevel ml-2 p-1" onClick={()=>run("refill")}>Restore samples</button>
         </div>
       ) : (
         recycleBinItems.map((file) => (
-          <div key={file.name} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-x-2 px-1 py-1 hover:bg-blue-100 sm:grid-cols-[1.6fr_1fr_1fr]">
+          <button onClick={()=>run("bin:"+file.name)} key={file.name} className="w-full text-left grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-x-2 px-1 py-1 hover:bg-blue-100 sm:grid-cols-[1.6fr_1fr_1fr]">
             <span className="truncate">{file.name}</span>
             <span>{file.type}</span>
             <span className="hidden sm:block">{file.date}</span>
-          </div>
+          </button>
         ))
       )}
     </div>
@@ -2038,7 +1182,7 @@ const RecycleBinContent: React.FC<RecycleBinContentProps> = ({ isEmpty, onEmptyB
       {isEmpty ? 'Bin status saved. This icon will stay empty after refresh.' : 'Tip: Emptying this bin may delete your last 3 good ideas.'}
     </div>
   </div>
-);
+);};
 
 const AboutContent: React.FC = () => (
   <div className="bg-white win95-bevel-inset p-4 h-full overflow-y-auto text-black font-mono leading-tight">
@@ -2085,44 +1229,22 @@ const FolderIconSmall: React.FC = () => (
   <img src="/foldericon.png" alt="" className="h-11 w-12 object-contain" draggable={false} />
 );
 
-interface ClassicFolderViewProps {
-  items: ClassicFolderItem[];
-  onOpenFolder?: (folderKey: string) => void;
-  onOpenImage?: (title: string, src: string) => void;
-}
-
-const ClassicFolderView: React.FC<ClassicFolderViewProps> = ({
-  items,
-  onOpenFolder,
-  onOpenImage
-}) => {
+const ClassicFolderView: React.FC<{items: ClassicFolderItem[]}> = ({items}) => {
+  const shell=useShell();
+  const actionFor=(item:ClassicFolderItem)=>item.folderKey?projectFolderWindowMap[item.folderKey as ProjectFolderKey]:"file-"+searchFiles.findIndex(f=>f.name===item.name&&f.url===item.url);
   const totalBytes = items.reduce((sum, item) => sum + (item.bytes ?? 0), 0);
 
   return (
   <div className="bg-[#c0c0c0] h-full p-1 flex flex-col text-[11px]">
     <div className="win95-bevel-inset bg-[#d9d9d9] flex-1 overflow-auto p-3">
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-x-3 gap-y-5 content-start">
+      <div className="classic-files grid grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-x-3 gap-y-5 content-start">
         {items.map((item) => (
           <button
             key={item.name}
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-
-              if (item.kind === 'folder' && item.folderKey && onOpenFolder) {
-                onOpenFolder(item.folderKey);
-                return;
-              }
-
-              if (item.kind === 'file' && item.fileType === 'image' && item.url && onOpenImage) {
-                onOpenImage(item.name, item.url);
-                return;
-              }
-
-              if (item.url) {
-                window.open(item.url, '_blank', 'noopener,noreferrer');
-              }
-            }}
+            title={item.name}
+            onContextMenu={e=>shell.context(e,actionFor(item))}
+            onClick={()=>shell.run(actionFor(item))}
             onMouseDown={(e) => e.stopPropagation()}
             className="flex flex-col items-center gap-2 px-2 py-2 text-center hover:bg-blue-700 hover:text-white"
           >
@@ -2134,6 +1256,7 @@ const ClassicFolderView: React.FC<ClassicFolderViewProps> = ({
                   ? <Wangimg128IconSmall />
                 : <FileIconSmall />}
             <span className="text-[13px] leading-tight break-all [text-shadow:none]">{item.name}</span>
+            {shell.details&&<span className="ml-auto shrink-0">{item.kind==="folder"?"Folder":item.bytes?formatFolderBytes(item.bytes):item.url?"Link":"Unavailable"}</span>}
           </button>
         ))}
       </div>
@@ -2289,15 +1412,6 @@ const projectFolderItems: Record<ProjectFolderKey, ClassicFolderItem[]> = {
   ]
 };
 
-const projectFolderTitles: Record<ProjectFolderKey, string> = {
-  root: 'My Projects',
-  games: 'My Projects\\games',
-  websites: 'My Projects\\websites',
-  'master-rng': 'My Projects\\games\\Master RNG',
-  'avocado-clicker': 'My Projects\\games\\Avocado Clicker',
-  'platform-bouncer': 'My Projects\\games\\Platform Bouncer'
-};
-
 const certificateFolderItems: ClassicFolderItem[] = [
   {
     name: 'CS50_Certificate.pdf',
@@ -2331,6 +1445,7 @@ const certificateFolderItems: ClassicFolderItem[] = [
   }
 ];
 
+const searchFiles = [...Object.entries(projectFolderItems).flatMap(([key,items])=>items.filter(i=>i.kind==="file").map(i=>({...i,parent:"projects-"+key}))),...certificateFolderItems.map(i=>({...i,parent:"certificates"}))];
 const projectFolderWindowMap: Record<ProjectFolderKey, DesktopAppId> = {
   root: 'projects',
   games: 'projects-games',
@@ -2340,51 +1455,29 @@ const projectFolderWindowMap: Record<ProjectFolderKey, DesktopAppId> = {
   'platform-bouncer': 'projects-platform-bouncer'
 };
 
-const ProjectsContent: React.FC<{ onOpenFolder: (id: DesktopAppId) => void }> = ({ onOpenFolder }) => (
-  <ClassicFolderView
-    items={projectFolderItems.root}
-    onOpenFolder={(folderKey) => onOpenFolder(projectFolderWindowMap[folderKey as ProjectFolderKey])}
-  />
-);
-
-const ProjectGamesContent: React.FC<{ onOpenFolder: (id: DesktopAppId) => void }> = ({ onOpenFolder }) => (
-  <ClassicFolderView
-    items={projectFolderItems.games}
-    onOpenFolder={(folderKey) => onOpenFolder(projectFolderWindowMap[folderKey as ProjectFolderKey])}
-  />
-);
-
-const ProjectWebsitesContent: React.FC = () => (
-  <ClassicFolderView items={projectFolderItems.websites} />
-);
-
-const ProjectMasterRngContent: React.FC<{ onOpenImage: (title: string, src: string) => void }> = ({ onOpenImage }) => (
-  <ClassicFolderView items={projectFolderItems['master-rng']} onOpenImage={onOpenImage} />
-);
-
-const ProjectAvocadoClickerContent: React.FC<{ onOpenImage: (title: string, src: string) => void }> = ({ onOpenImage }) => (
-  <ClassicFolderView items={projectFolderItems['avocado-clicker']} onOpenImage={onOpenImage} />
-);
-
-const ProjectPlatformBouncerContent: React.FC<{ onOpenImage: (title: string, src: string) => void }> = ({ onOpenImage }) => (
-  <ClassicFolderView items={projectFolderItems['platform-bouncer']} onOpenImage={onOpenImage} />
+const projectWindows:Record<string,ClassicFolderItem[]> = Object.fromEntries(
+  Object.entries(projectFolderWindowMap).map(([key,id])=>[id,projectFolderItems[key as ProjectFolderKey]])
 );
 
 const CertificatesContent: React.FC = () => (
   <ClassicFolderView items={certificateFolderItems} />
 );
 
+const contactAddress = 'adrien.nunez01@gmail.com';
 const ContactContent: React.FC = () => (
   <div className="p-6 bg-[#c0c0c0] h-full overflow-y-auto flex flex-col gap-4">
     <div className="flex flex-col gap-1">
       <label className="text-sm">To:</label>
-      <div className="bg-white p-1 win95-bevel-inset text-sm">webmaster@retro.com</div>
+      <div className="bg-white p-1 win95-bevel-inset text-sm">{contactAddress}</div>
     </div>
     <div className="flex flex-col gap-1">
       <label className="text-sm">Message:</label>
-      <textarea className="bg-white p-2 win95-bevel-inset h-32 text-sm resize-none focus:outline-none" defaultValue="Enter your message here..."></textarea>
+      <textarea className="bg-white p-2 win95-bevel-inset h-32 text-sm resize-none focus:outline-none placeholder:text-black" id="contact-message" placeholder="Enter your message here..."></textarea>
     </div>
-    <button className="win95-bevel win95-button bg-[#c0c0c0] px-4 py-1 self-end active:bg-[#d0d0d0]">
+    <button onClick={() => {
+      const message = document.querySelector<HTMLTextAreaElement>("#contact-message")?.value ?? "";
+      window.location.href = "mailto:" + contactAddress + "?body=" + encodeURIComponent(message);
+    }} className="win95-bevel win95-button bg-[#c0c0c0] px-4 py-1 self-end active:bg-[#d0d0d0]">
       Send Mail
     </button>
   </div>

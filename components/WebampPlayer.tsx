@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 
-interface PlaylistItem {
+export interface PlaylistItem {
   url: string;
   artist?: string;
   title?: string;
@@ -16,7 +16,16 @@ interface WebampTrack {
   };
 }
 
+export const player: { current: WebampInstance | null } = { current: null };
 interface WebampInstance {
+  seekForward(seconds: number): void;
+  play(): void;
+  pause(): void;
+  setVolume(n: number): void;
+  setCurrentTrack(n: number): void;
+  getMediaStatus(): string;
+  media?: { getAnalyser(): AnalyserNode };
+  onTrackDidChange(cb: (track: { url: string } | null) => void): () => void;
   renderWhenReady: (container: HTMLElement) => Promise<void>;
   dispose: () => void;
   onClose?: (cb: () => void) => () => void;
@@ -43,10 +52,10 @@ declare global {
 }
 
 const WEBAMP_SCRIPT_ID = 'webamp-script';
-const WEBAMP_SCRIPT_URL = 'https://unpkg.com/webamp/built/webamp.bundle.min.js';
+import WEBAMP_SCRIPT_URL from '../node_modules/webamp/built/webamp.bundle.min.js?url';
 const SKIN_URL = '/base-2.91.wsz';
 
-const loadPlaylist = async (): Promise<PlaylistItem[]> => {
+export const loadPlaylist = async (): Promise<PlaylistItem[]> => {
   try {
     const response = await fetch('/music/playlist.json', { cache: 'no-store' });
     if (!response.ok) return [];
@@ -64,7 +73,9 @@ const ensureWebampScript = async (): Promise<void> => {
   if (existing) {
     await new Promise<void>((resolve, reject) => {
       existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Failed to load Webamp runtime.')), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Failed to load Webamp runtime.')), {
+        once: true,
+      });
     });
     return;
   }
@@ -89,7 +100,14 @@ interface WebampPlayerProps {
   onPlayerMinimize: () => void;
 }
 
-const WebampPlayerImpl: React.FC<WebampPlayerProps> = ({ isMinimized, x, y, zIndex, onPlayerClose, onPlayerMinimize }) => {
+const WebampPlayerImpl: React.FC<WebampPlayerProps> = ({
+  isMinimized,
+  x,
+  y,
+  zIndex,
+  onPlayerClose,
+  onPlayerMinimize,
+}) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const webampRef = useRef<WebampInstance | null>(null);
   const applyWebampRootState = () => {
@@ -122,9 +140,11 @@ const WebampPlayerImpl: React.FC<WebampPlayerProps> = ({ isMinimized, x, y, zInd
     const init = async () => {
       await ensureWebampScript();
       if (!mounted || !containerRef.current || !window.Webamp) return;
-      if (window.Webamp.browserIsSupported && !window.Webamp.browserIsSupported()) return;
+      if (window.Webamp.browserIsSupported && !window.Webamp.browserIsSupported())
+        throw new Error('Unsupported browser');
 
       const playlist = await loadPlaylist();
+      if (!mounted || !containerRef.current) return;
       const tracks: WebampTrack[] = playlist.map((track) => ({
         metaData: {
           artist: track.artist ?? 'Unknown Artist',
@@ -145,6 +165,17 @@ const WebampPlayerImpl: React.FC<WebampPlayerProps> = ({ isMinimized, x, y, zInd
       });
 
       webampRef.current = webamp;
+      webamp.onTrackDidChange((t) => {
+        if (mounted)
+          window.dispatchEvent(
+            new CustomEvent('song', {
+              detail:
+                playlist.find(
+                  (p) => new URL(p.url, location.href).href === new URL(t?.url || '/', location.href).href,
+                )?.title || '',
+            }),
+          );
+      });
       if (webamp.onClose) {
         unsubscribeClose = webamp.onClose(() => {
           onPlayerClose();
@@ -157,16 +188,21 @@ const WebampPlayerImpl: React.FC<WebampPlayerProps> = ({ isMinimized, x, y, zInd
       }
 
       await webamp.renderWhenReady(containerRef.current);
+      if (!mounted) return;
+      player.current = webamp;
+      window.dispatchEvent(new Event('player-ready'));
       applyWebampRootState();
     };
 
     init().catch((err: unknown) => {
       const message = err instanceof Error ? err.message : 'Failed to start Webamp.';
+      if (mounted) window.dispatchEvent(new Event('player-error'));
       console.error(message);
     });
 
     return () => {
       mounted = false;
+      player.current = null;
       if (unsubscribeClose) unsubscribeClose();
       if (unsubscribeMinimize) unsubscribeMinimize();
       if (webampRef.current) {
@@ -180,7 +216,9 @@ const WebampPlayerImpl: React.FC<WebampPlayerProps> = ({ isMinimized, x, y, zInd
     applyWebampRootState();
   }, [isMinimized, x, y, zIndex]);
 
-  return <div ref={containerRef} className="absolute inset-0 bg-transparent overflow-visible pointer-events-none" />;
+  return (
+    <div ref={containerRef} className="absolute inset-0 bg-transparent overflow-visible pointer-events-none" />
+  );
 };
 
 export default WebampPlayerImpl;

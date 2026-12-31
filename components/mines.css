@@ -1,0 +1,165 @@
+﻿[data-window='minesweeper'] {
+  background: #c0c4c8;
+  font:
+    11px Tahoma,
+    Arial,
+    sans-serif;
+}
+[data-window='minesweeper'] .win95-title-bar {
+  height: 19px;
+  padding: 1px 2px;
+  flex-shrink: 0;
+}
+body [data-window='minesweeper'] .win95-title-bar:not(.inactive) {
+  background: #000080;
+}
+[data-window='minesweeper'] .win95-title-bar > div:first-child {
+  gap: 1px;
+}
+[data-window='minesweeper'] .win95-title-bar .truncate {
+  font:
+    bold 11px Tahoma,
+    Arial,
+    sans-serif;
+  padding: 0 2px;
+  filter: none;
+}
+[data-window='minesweeper'] .win95-title-bar button {
+  width: 16px;
+  height: 14px;
+  font-size: 11px;
+}
+[data-window='minesweeper'] .win95-title-bar button:disabled {
+  color: #808080;
+}
+[data-window='minesweeper'] .win95-title-bar button:disabled span {
+  border-color: gray;
+}
+[data-window='minesweeper'] > .relative.flex-1 {
+  padding: 0;
+}
+.msGame {
+  position: relative;
+  height: 100%;
+  background: #c0c4c8;
+  color: black;
+  font:
+    11px Tahoma,
+    Arial,
+    sans-serif;
+}
+.msMenus {
+  height: 20px;
+  display: flex;
+  gap: 1px;
+}
+.msMenus button {
+  padding: 1px 6px;
+}
+.msMenus button:hover {
+  background: navy;
+  color: white;
+}
+.msPanel {
+  height: 323px;
+  margin: 0 2px;
+  padding: 6px 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+  border: 3px solid;
+  border-color: white gray gray white;
+}
+.msHeader,
+.msBoard {
+  box-sizing: content-box;
+  border: 3px solid;
+  border-color: #808080 white white #808080;
+}
+.msHeader {
+  width: 244px;
+  height: 33px;
+  border-width: 2px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.msCounter {
+  background: black;
+  display: flex;
+  box-shadow:
+    -1px -1px #808080,
+    1px 1px white;
+}
+.msFace {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  background: #c0c4c8;
+  box-shadow:
+    inset 2px 2px white,
+    inset -2px -2px gray;
+  outline: 1px solid #808080;
+}
+.msFace:active {
+  box-shadow: inset 2px 2px gray;
+  padding: 2px 0 0 2px;
+}
+.msBoard {
+  display: grid;
+  grid-template-columns: repeat(16, 16px);
+  grid-auto-rows: 16px;
+  touch-action: manipulation;
+}
+.msBoard button {
+  display: grid;
+  place-items: center;
+  box-shadow:
+    inset 1px 1px white,
+    inset -1px -1px black;
+  overflow: hidden;
+}
+.msBoard .open,
+.msBoard button:active {
+  box-shadow: inset 1px 1px gray;
+}
+.msBoard button:focus-visible {
+  outline: 1px dotted navy;
+  outline-offset: -3px;
+}
+.msHelp {
+  position: absolute;
+  inset: 65px 18px auto;
+  padding: 12px;
+  background: silver;
+  line-height: 1.5;
+  box-shadow: 3px 3px #0006;
+}
+.msHelp button {
+  display: block;
+  margin: 12px auto 0;
+  padding: 2px 16px;
+}
+
+/* Keep the original compact layout when the larger board cannot fit. */
+@media (min-width: 355px) and (min-height: 502px) {
+  [data-window='minesweeper'] .win95-title-bar {
+    height: 24px;
+    padding: 2px 3px;
+  }
+  [data-window='minesweeper'] .win95-title-bar .truncate,
+  [data-window='minesweeper'] .win95-title-bar button,
+  .msGame { font-size: 13px; }
+  [data-window='minesweeper'] .win95-title-bar button { width: 19px; height: 17px; }
+  .msMenus { height: 24px; }
+  .msPanel { height: 402px; padding: 8px 0; gap: 8px; }
+  .msHeader { width: 308px; height: 42px; }
+  .msCounter svg { width: 16px; height: 28px; }
+  .msFace { width: 31px; height: 31px; }
+  .msFace svg { width: 22px; height: 22px; }
+  .msBoard { grid-template-columns: repeat(16, 20px); grid-auto-rows: 20px; }
+  .msBoard button > .grid { transform: scale(1.2); }
+}

@@ -6,6 +6,7 @@ export interface WindowData {
   isOpen: boolean;
   isMinimized: boolean;
   isMaximized?: boolean;
+  fixedSize?: boolean;
   zIndex: number;
   position: { x: number; y: number };
   size?: { width: number; height: number };
@@ -34,4 +35,5 @@ export type DesktopAppId =
   | 'paint'
   | 'solitaire'
   | 'minesweeper'
+  | 'chess'
   | 'tetris';

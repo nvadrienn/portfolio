@@ -1,0 +1,245 @@
+﻿.boot95,
+.bootSky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  background: black;
+  overflow: hidden;
+  z-index: 50000;
+  display: grid;
+  place-items: center;
+  color: #c0c0c0;
+  user-select: none;
+}
+.bootText {
+  position: relative;
+  width: min(94vw, 124vh);
+  height: 92dvh;
+  font:
+    clamp(13px, min(2.3vw, 3.6vh), 32px)/1.18 'Lucida Console',
+    Consolas,
+    monospace;
+}
+.bootText strong {
+  color: white;
+}
+.bootText p {
+  margin: 1.6em 0;
+}
+.biosChip {
+  float: right;
+  color: #ffe459;
+  border: 3px double #ffe459;
+  background: navy;
+  padding: 0.1em 0.4em;
+  font-weight: bold;
+  font-style: italic;
+}
+.bootText footer {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 2px solid #aaa;
+  padding-top: 0.4em;
+}
+.bootText button {
+  padding: 0.25em 0.5em;
+}
+.bootOption {
+  display: block;
+  text-align: left;
+  width: min(100%, 24em);
+}
+.bootText button:hover,
+.bootText button[aria-pressed='true'],
+.bootText button:focus-visible {
+  background: #c0c0c0;
+  color: black;
+}
+.postDrives {
+  animation: bootLine 0.32s step-end;
+}
+.postLoad {
+  animation: bootLine 0.7s step-end;
+}
+@keyframes bootLine {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.bootBlink {
+  animation: bootLine 0.3s infinite alternate;
+}
+.bootSky {
+  background: #78aed7;
+  cursor: default;
+  isolation: isolate;
+}
+.bootClouds,
+.bootLogo {
+  position: absolute;
+  image-rendering: pixelated;
+}
+.bootClouds {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.bootLogo {
+  width: min(100vw, 133.333dvh);
+  height: auto;
+  z-index: -1;
+}
+.bootBrand {
+  position: absolute;
+  top: 1.6%;
+  right: 2.3%;
+  font:
+    italic 1000 clamp(22px, min(5.5vw, 7.3vh), 76px)/1 Arial,
+    sans-serif;
+  letter-spacing: -0.08em;
+  color: black;
+  -webkit-text-stroke: 0.02em;
+}
+.bootSkip {
+  position: absolute;
+  right: 1.5%;
+  bottom: 4.6%;
+  font:
+    12px Tahoma,
+    sans-serif;
+  color: #153550;
+  opacity: 0;
+}
+.bootSky:focus-visible .bootSkip,
+.bootSky:hover .bootSkip {
+  opacity: 1;
+}
+.bootStrip {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2.7%;
+  background: repeating-linear-gradient(
+    90deg,
+    #427aad 0%,
+    #a6b4c1 16%,
+    #b2b8bc 25%,
+    #b2b8bc 75%,
+    #a6b4c1 84%,
+    #427aad 100%
+  );
+  background-size: 100vw 100%;
+  animation: cycle95 1.65s steps(40) infinite;
+}
+.bootStrip:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(#fff2 0 25%, transparent 0 50%) 0/4px 4px;
+}
+@keyframes cycle95 {
+  to {
+    background-position: 100vw 0;
+  }
+}
+.bootWait,
+.bootOff {
+  font:
+    bold clamp(18px, 3.2vw, 42px)/1.2 Arial,
+    sans-serif;
+  text-align: center;
+  max-width: 80vw;
+  color: #ff922c;
+}
+.bootWait {
+  color: white;
+}
+.bootWait img {
+  width: clamp(64px, 12vw, 128px);
+  image-rendering: pixelated;
+  margin: 0 auto 5vh;
+}
+.bootOff button {
+  display: block;
+  margin: 8vh auto 0;
+  border: 1px solid currentColor;
+  padding: 6px 16px;
+  font:
+    16px Consolas,
+    monospace;
+}
+.bootOff button:hover {
+  color: black;
+  background: #ff922c;
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot95 * {
+    animation: none !important;
+  }
+}
+
+.bootTeal {
+  position: absolute;
+  inset: 0;
+  background: #008080;
+  display: grid;
+  place-items: center;
+  cursor: none;
+}
+.utility95.fullDos {
+  inset: 0 !important;
+  transform: none !important;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  border: 0;
+  background: black;
+  padding: 0;
+}
+.utility95.fullDos header {
+  display: none;
+}
+.utility95.fullDos > div {
+  padding: 0;
+  height: 100%;
+}
+.utility95.fullDos .dos {
+  height: 100%;
+  padding: 1.2em;
+  font:
+    clamp(15px, 1.75vw, 26px)/1.2 'Lucida Console',
+    Consolas,
+    monospace;
+}
+.fullDos .dos pre {
+  font: inherit;
+}
+@media (max-aspect-ratio: 3/4) {
+  .bootLogo {
+    width: 112vw;
+  }
+  .bootClouds {
+    object-fit: fill;
+  }
+  .bootStrip {
+    height: 1.6%;
+  }
+  .bootSkip {
+    opacity: 1;
+    font-size: 0;
+  }
+  .bootSkip:after {
+    content: 'Tap to skip';
+    font-size: 12px;
+  }
+}

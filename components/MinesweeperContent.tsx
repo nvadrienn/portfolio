@@ -1,3 +1,5 @@
+import './mines.css';
+import { useShell } from './ShellContext';
 import React, { useState } from 'react';
 
 type GameStatus = 'ready' | 'playing' | 'won' | 'lost';
@@ -9,9 +11,9 @@ interface Cell {
   adjacentMines: number;
 }
 
-const ROWS = 24;
-const COLS = 30;
-const MINES = 140;
+const ROWS = 16;
+const COLS = 16;
+const MINES = 40;
 
 const palette: Record<number, string> = {
   0: 'transparent',
@@ -23,7 +25,7 @@ const palette: Record<number, string> = {
   6: '#008080',
   7: '#000000',
   8: '#b7b7b7',
-  9: '#ffffff'
+  9: '#ffffff',
 };
 
 const digitMasks: Record<number, number[][]> = {
@@ -34,7 +36,7 @@ const digitMasks: Record<number, number[][]> = {
     [0, 1, 1, 0, 0],
     [0, 1, 1, 0, 0],
     [0, 1, 1, 0, 0],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   2: [
     [1, 1, 1, 1, 1],
@@ -43,7 +45,7 @@ const digitMasks: Record<number, number[][]> = {
     [0, 1, 1, 0, 0],
     [1, 1, 0, 0, 0],
     [1, 1, 0, 0, 0],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   3: [
     [1, 1, 1, 1, 1],
@@ -52,7 +54,7 @@ const digitMasks: Record<number, number[][]> = {
     [0, 0, 1, 1, 0],
     [0, 0, 0, 1, 1],
     [0, 0, 0, 1, 1],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   4: [
     [1, 1, 0, 1, 1],
@@ -61,7 +63,7 @@ const digitMasks: Record<number, number[][]> = {
     [1, 1, 1, 1, 1],
     [0, 0, 0, 1, 1],
     [0, 0, 0, 1, 1],
-    [0, 0, 0, 1, 1]
+    [0, 0, 0, 1, 1],
   ],
   5: [
     [1, 1, 1, 1, 1],
@@ -70,7 +72,7 @@ const digitMasks: Record<number, number[][]> = {
     [0, 0, 0, 1, 1],
     [0, 0, 0, 1, 1],
     [0, 0, 0, 1, 1],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   6: [
     [1, 1, 1, 1, 1],
@@ -79,7 +81,7 @@ const digitMasks: Record<number, number[][]> = {
     [1, 1, 0, 1, 1],
     [1, 1, 0, 1, 1],
     [1, 1, 0, 1, 1],
-    [1, 1, 1, 1, 1]
+    [1, 1, 1, 1, 1],
   ],
   7: [
     [1, 1, 1, 1, 1],
@@ -88,7 +90,7 @@ const digitMasks: Record<number, number[][]> = {
     [0, 0, 1, 1, 0],
     [0, 1, 1, 0, 0],
     [0, 1, 1, 0, 0],
-    [0, 1, 1, 0, 0]
+    [0, 1, 1, 0, 0],
   ],
   8: [
     [1, 1, 1, 1, 1],
@@ -97,8 +99,8 @@ const digitMasks: Record<number, number[][]> = {
     [1, 1, 1, 1, 1],
     [1, 1, 0, 1, 1],
     [1, 1, 0, 1, 1],
-    [1, 1, 1, 1, 1]
-  ]
+    [1, 1, 1, 1, 1],
+  ],
 };
 
 const numberColorId: Record<number, number> = {
@@ -109,18 +111,18 @@ const numberColorId: Record<number, number> = {
   5: 5,
   6: 6,
   7: 7,
-  8: 8
+  8: 8,
 };
 
 const flagGlyph = [
-  [0, 0, 9, 9, 9, 0, 0],
-  [0, 9, 9, 9, 9, 0, 0],
-  [0, 0, 9, 9, 9, 0, 0],
+  [0, 0, 3, 3, 3, 0, 0],
+  [0, 3, 3, 3, 3, 0, 0],
+  [0, 0, 3, 3, 3, 0, 0],
   [0, 0, 0, 7, 0, 0, 0],
   [0, 0, 0, 7, 0, 0, 0],
   [0, 0, 0, 7, 0, 0, 0],
   [0, 7, 7, 7, 7, 7, 0],
-  [0, 0, 0, 0, 0, 0, 0]
+  [0, 0, 0, 0, 0, 0, 0],
 ];
 
 const mineGlyph = [
@@ -131,7 +133,7 @@ const mineGlyph = [
   [0, 0, 7, 7, 7, 0, 0],
   [0, 7, 0, 7, 0, 7, 0],
   [0, 0, 0, 7, 0, 0, 0],
-  [0, 0, 9, 0, 0, 0, 0]
+  [0, 0, 9, 0, 0, 0, 0],
 ];
 
 const makeEmptyBoard = (): Cell[][] =>
@@ -140,8 +142,8 @@ const makeEmptyBoard = (): Cell[][] =>
       isMine: false,
       isRevealed: false,
       isFlagged: false,
-      adjacentMines: 0
-    }))
+      adjacentMines: 0,
+    })),
   );
 
 const neighbors = (row: number, col: number): Array<{ row: number; col: number }> => {
@@ -175,7 +177,7 @@ const withMines = (safeRow: number, safeCol: number): Cell[][] => {
       if (next[row][col].isMine) continue;
       next[row][col].adjacentMines = neighbors(row, col).reduce(
         (total, point) => total + (next[point.row][point.col].isMine ? 1 : 0),
-        0
+        0,
       );
     }
   }
@@ -206,7 +208,43 @@ const revealFlood = (board: Cell[][], startRow: number, startCol: number): numbe
   return revealed;
 };
 
-const digital = (value: number) => String(Math.max(0, value)).padStart(3, '0').slice(-3);
+const segments = [
+  '1111110',
+  '0110000',
+  '1101101',
+  '1111001',
+  '0110011',
+  '1011011',
+  '1011111',
+  '1110000',
+  '1111111',
+  '1111011',
+];
+function Counter({ value, label }: { value: number; label: string }) {
+  const digits =
+    value < 0
+      ? '-' + String(Math.min(99, -value)).padStart(2, '0')
+      : String(Math.min(999, value)).padStart(3, '0');
+  return (
+    <div className="msCounter" aria-label={label + ' ' + value}>
+      {[...digits].map((n, i) => (
+        <svg key={i} width="13" height="23" viewBox="0 0 13 23" shapeRendering="crispEdges">
+          {[
+            'M1 1H12L9 4H4Z',
+            'M12 2V11L9 9V5Z',
+            'M12 12V21L9 18V14Z',
+            'M1 22L4 19H9L12 22Z',
+            'M1 12L4 14V18L1 21Z',
+            'M1 2L4 5V9L1 11Z',
+            'M2 11L4 10H9L11 11L9 13H4Z',
+          ].map((d, j) => (
+            <path key={j} d={d} fill={(segments[+n] || '0000001')[j] === '1' ? 'red' : '#440000'} />
+          ))}
+        </svg>
+      ))}
+    </div>
+  );
+}
 
 const PixelGlyph: React.FC<{ map: number[][]; pixelSize?: number }> = ({ map, pixelSize = 2 }) => (
   <div
@@ -214,7 +252,7 @@ const PixelGlyph: React.FC<{ map: number[][]; pixelSize?: number }> = ({ map, pi
     style={{
       gridTemplateColumns: `repeat(${map[0].length}, ${pixelSize}px)`,
       gridTemplateRows: `repeat(${map.length}, ${pixelSize}px)`,
-      lineHeight: 0
+      lineHeight: 0,
     }}
   >
     {map.flat().map((code, i) => (
@@ -223,7 +261,7 @@ const PixelGlyph: React.FC<{ map: number[][]; pixelSize?: number }> = ({ map, pi
         style={{
           width: `${pixelSize}px`,
           height: `${pixelSize}px`,
-          backgroundColor: palette[code]
+          backgroundColor: palette[code],
         }}
       />
     ))}
@@ -237,42 +275,66 @@ const NumberGlyph: React.FC<{ value: number }> = ({ value }) => {
   return <PixelGlyph map={map} pixelSize={2} />;
 };
 
-const FaceIcon: React.FC<{ status: GameStatus }> = ({ status }) => {
-  const isLost = status === 'lost';
+function FaceIcon({ status, held }: { status: GameStatus; held: boolean }) {
+  const lost = status === 'lost';
+  const won = status === 'won';
   return (
-    <span
-      className="relative block rounded-full border-2 border-black bg-[#ffeb3b]"
-      style={{ width: 22, height: 22 }}
-    >
-      {isLost ? (
-        <>
-          <span className="absolute left-[4px] top-[6px] text-[7px] font-bold leading-none">x</span>
-          <span className="absolute right-[4px] top-[6px] text-[7px] font-bold leading-none">x</span>
-          <span className="absolute left-[6px] bottom-[4px] w-[8px] h-[4px] border-t-2 border-black rounded-t-full" />
-        </>
+    <svg width="18" height="18" viewBox="0 0 22 22" shapeRendering="crispEdges" aria-hidden="true">
+      <path d="M7 1h8v1h2v1h1v1h1v1h1v2h1v8h-1v2h-1v1h-1v1h-1v1h-2v1H7v-1H5v-1H4v-1H3v-1H2v-2H1V7h1V5h1V4h1V3h1V2h2z" />
+      <path fill="#ff0" d="M7 2h8v1h2v1h1v1h1v2h1v8h-1v2h-1v1h-1v1h-2v1H7v-1H5v-1H4v-1H3v-2H2V7h1V5h1V4h1V3h2z" />
+      {lost ? (
+        <path stroke="black" strokeWidth="1.5" d="M6 6l4 4m0-4l-4 4m6-4l4 4m0-4l-4 4" />
+      ) : won ? (
+        <path d="M2 7h18v1h-2v2h-1v1h-4v-1h-1V8h-2v2H9v1H5v-1H4V8H2z" />
       ) : (
-        <>
-          <span className="absolute left-[5px] top-[6px] w-[2px] h-[2px] bg-black" />
-          <span className="absolute right-[5px] top-[6px] w-[2px] h-[2px] bg-black" />
-          <span className="absolute left-[6px] bottom-[6px] w-[8px] h-[2px] bg-black" />
-        </>
+        <path d="M7 6h2v4H7zM13 6h2v4h-2z" />
       )}
-    </span>
+      {held && !lost && !won ? (
+        <path fill="none" stroke="black" strokeWidth="1.5" d="M9 13h1v-1h2v1h1v3h-1v1h-2v-1H9z" />
+      ) : (
+        <path
+          transform={lost ? 'translate(0 29) scale(1 -1)' : undefined}
+          d="M6 12h1v2h1v1h1v1h4v-1h1v-1h1v-2h1v3h-1v1h-1v1H8v-1H7v-1H6z"
+        />
+      )}
+    </svg>
   );
-};
+}
 
 const MinesweeperContent: React.FC = () => {
+  const [held, setHeld] = useState(false);
+  React.useEffect(() => {
+    const release = () => setHeld(false);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      window.removeEventListener('blur', release);
+    };
+  }, []);
   const [board, setBoard] = useState<Cell[][]>(() => makeEmptyBoard());
   const [status, setStatus] = useState<GameStatus>('ready');
   const [revealedSafe, setRevealedSafe] = useState(0);
-  const [clickCount, setClickCount] = useState(0);
+  const { menu } = useShell();
+  const [seconds, tick] = useState(0);
+  const [help, setHelp] = useState(false);
+  const remaining = MINES - board.flat().filter((c) => c.isFlagged).length;
+  React.useEffect(() => {
+    if (status !== 'playing') return;
+    const started = Date.now();
+    const timer = setInterval(() => tick(Math.min(999, Math.floor((Date.now() - started) / 1000))), 250);
+    return () => clearInterval(timer);
+  }, [status]);
   const [isFlagMode, setIsFlagMode] = useState(false);
 
   const reset = () => {
     setBoard(makeEmptyBoard());
     setStatus('ready');
     setRevealedSafe(0);
-    setClickCount(0);
+    tick(0);
+    setHelp(false);
     setIsFlagMode(false);
   };
 
@@ -289,11 +351,11 @@ const MinesweeperContent: React.FC = () => {
 
     const existing = board[row][col];
     if (existing.isRevealed || existing.isFlagged) return;
-    setClickCount((prev) => prev + 1);
 
     let nextBoard = board.map((boardRow) => boardRow.map((cell) => ({ ...cell })));
     if (status === 'ready') {
       nextBoard = withMines(row, col);
+      nextBoard.forEach((r, i) => r.forEach((cell, j) => (cell.isFlagged = board[i][j].isFlagged)));
       setStatus('playing');
     }
 
@@ -313,6 +375,7 @@ const MinesweeperContent: React.FC = () => {
     setRevealedSafe(nextRevealedSafe);
     if (nextRevealedSafe === ROWS * COLS - MINES) {
       setStatus('won');
+      window.dispatchEvent(new Event('champion'));
       return;
     }
     setStatus('playing');
@@ -323,90 +386,77 @@ const MinesweeperContent: React.FC = () => {
     if (status === 'lost' || status === 'won') return;
     if (board[row][col].isRevealed) return;
 
-    setClickCount((prev) => prev + 1);
     const nextBoard = board.map((boardRow) => boardRow.map((cell) => ({ ...cell })));
     nextBoard[row][col].isFlagged = !nextBoard[row][col].isFlagged;
     setBoard(nextBoard);
-    if (status === 'ready') setStatus('playing');
   };
 
   return (
-    <div className="w-full h-full bg-[#c0c0c0] flex flex-col text-[11px] text-black">
-      <div className="px-2 py-1 border-b border-[#808080] flex gap-4">
-        <span>Game</span>
-        <span>Help</span>
+    <div className="msGame">
+      <div className="msMenus">
+        <button
+          onClick={(e) => {
+            const b = e.currentTarget.getBoundingClientRect();
+            menu(b.x, b.bottom, [
+              ['New Game', reset],
+              [isFlagMode ? 'Open mode' : 'Flag mode', () => setIsFlagMode(!isFlagMode)],
+            ]);
+          }}
+        >
+          <u>G</u>ame
+        </button>
+        <button onClick={() => setHelp(!help)}>
+          <u>H</u>elp
+        </button>
+        {isFlagMode && <button onClick={() => setIsFlagMode(false)}>Flag mode</button>}
       </div>
-
-      <div className="p-2 flex-1">
-        <div className="win95-bevel-inset p-2 bg-[#c0c0c0] h-full flex flex-col gap-2">
-          <div className="win95-bevel-inset p-2 bg-[#c0c0c0] flex items-center justify-between">
-            <div className="bg-black text-[#ff0000] font-mono font-bold text-[20px] leading-none px-2 py-1 min-w-[64px] text-center">
-              000
-            </div>
-            <div className="flex items-center gap-2">
+      <div className="msPanel">
+        <div className="msHeader">
+          <Counter label="Mines remaining" value={status === 'won' ? 0 : remaining} />
+          <button className="msFace" onClick={reset} aria-label="Reset Minesweeper" title="New Game">
+            <FaceIcon status={status} held={held} />
+          </button>
+          <Counter label="Elapsed seconds" value={seconds} />
+        </div>
+        <div className="msBoard">
+          {board.map((row, rowIndex) =>
+            row.map((cell, colIndex) => (
               <button
+                key={`${rowIndex}-${colIndex}`}
+                onPointerDown={(e) => {
+                  if (e.button === 0 && !cell.isRevealed && !cell.isFlagged && !isFlagMode) setHeld(true);
+                }}
                 type="button"
-                onClick={() => setIsFlagMode((prev) => !prev)}
-                className={`win95-bevel min-w-[60px] px-2 py-1 text-[10px] font-bold active:win95-bevel-inset sm:hidden ${isFlagMode ? 'win95-bevel-inset bg-[#dcdcdc]' : 'bg-[#c0c0c0]'}`}
-                aria-pressed={isFlagMode}
+                onClick={(e) => {
+                  if (isFlagMode) {
+                    handleFlag(e, rowIndex, colIndex);
+                    return;
+                  }
+                  handleReveal(rowIndex, colIndex);
+                }}
+                onContextMenu={(e) => handleFlag(e, rowIndex, colIndex)}
+                className={cell.isRevealed ? 'open' : ''}
+                aria-label={`Cell ${rowIndex + 1}, ${colIndex + 1}`}
               >
-                {isFlagMode ? 'FLAG' : 'OPEN'}
+                {cell.isFlagged && <PixelGlyph map={flagGlyph} pixelSize={1.5} />}
+                {cell.isRevealed && cell.isMine && <PixelGlyph map={mineGlyph} pixelSize={1.5} />}
+                {cell.isRevealed && !cell.isMine && cell.adjacentMines > 0 && (
+                  <NumberGlyph value={cell.adjacentMines} />
+                )}
               </button>
-              <button
-                type="button"
-                onClick={reset}
-                className="win95-bevel bg-[#c0c0c0] w-8 h-8 flex items-center justify-center active:win95-bevel-inset"
-                aria-label="Reset Minesweeper"
-                title="Reset"
-              >
-                <FaceIcon status={status} />
-              </button>
-            </div>
-            <div className="bg-black text-[#ff0000] font-mono font-bold text-[20px] leading-none px-2 py-1 min-w-[64px] text-center">
-              {digital(clickCount)}
-            </div>
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-auto">
-            <div
-              className="win95-bevel-inset p-1 grid gap-0 bg-[#c0c0c0] w-max"
-              style={{ gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))` }}
-            >
-              {board.map((row, rowIndex) =>
-                row.map((cell, colIndex) => (
-                  <button
-                    key={`${rowIndex}-${colIndex}`}
-                    type="button"
-                    onClick={(e) => {
-                      if (isFlagMode) {
-                        handleFlag(e, rowIndex, colIndex);
-                        return;
-                      }
-                      handleReveal(rowIndex, colIndex);
-                    }}
-                    onContextMenu={(e) => handleFlag(e, rowIndex, colIndex)}
-                    className={`w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center leading-none touch-manipulation ${
-                      cell.isRevealed
-                        ? 'bg-[#c0c0c0] border border-[#808080]'
-                        : 'bg-[#c0c0c0] win95-bevel active:win95-bevel-inset'
-                    }`}
-                    aria-label={`Cell ${rowIndex + 1}, ${colIndex + 1}`}
-                  >
-                    {cell.isFlagged && <PixelGlyph map={flagGlyph} pixelSize={1.8} />}
-                    {cell.isRevealed && cell.isMine && <PixelGlyph map={mineGlyph} pixelSize={1.8} />}
-                    {cell.isRevealed && !cell.isMine && cell.adjacentMines > 0 && (
-                      <NumberGlyph value={cell.adjacentMines} />
-                    )}
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-          <div className="px-1 text-[10px] sm:hidden">
-            Tap cells to open. Use `FLAG` mode to place or remove flags.
-          </div>
+            )),
+          )}
         </div>
       </div>
+      {help && (
+        <div className="msHelp win95-bevel">
+          Open all safe squares. Numbers count adjacent mines. Right-click to flag a square or use Flag mode in
+          Game on touchscreens. Click the face to restart.
+          <button className="win95-bevel" onClick={() => setHelp(false)}>
+            OK
+          </button>
+        </div>
+      )}
     </div>
   );
 };

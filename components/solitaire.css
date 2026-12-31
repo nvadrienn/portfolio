@@ -1,0 +1,319 @@
+﻿[data-window='solitaire'] > .relative.flex-1 {
+  padding: 0;
+}
+[data-window='solitaire'] .win95-title-bar {
+  height: 19px;
+  padding: 1px 2px;
+  flex-shrink: 0;
+}
+body [data-window='solitaire'] .win95-title-bar:not(.inactive) {
+  background: navy;
+}
+[data-window='solitaire'] .win95-title-bar .truncate {
+  font:
+    bold 11px Tahoma,
+    Arial,
+    sans-serif;
+  filter: none;
+  padding: 0;
+}
+[data-window='solitaire'] .win95-title-bar button {
+  width: 16px;
+  height: 14px;
+  font-size: 11px;
+}
+.sol95 {
+  position: relative;
+  height: 100%;
+  background: #c0c4c8;
+  display: flex;
+  flex-direction: column;
+  padding: 0 2px 2px;
+  font:
+    11px Tahoma,
+    Arial,
+    sans-serif;
+  color: black;
+}
+.solMenu {
+  height: 21px;
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.solMenu button {
+  padding: 1px 6px;
+}
+.solMenu button:hover {
+  background: navy;
+  color: white;
+}
+.solField {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container-type: inline-size;
+  border: 1px inset white;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.solField button {
+  touch-action: none;
+}
+.solField button:focus-visible {
+  outline: 2px dotted white;
+  outline-offset: 1px;
+}
+.solPile,
+.solStock {
+  position: absolute;
+  width: 12.116cqw;
+  height: 16.383cqw;
+}
+.solPile.column {
+  height: max(16.383cqw, calc(100% - 18.26cqw));
+}
+.solCard {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 71/96;
+  background: white;
+  border: 1px solid black;
+  border-radius: 4%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.solCard img {
+  position: absolute;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.solFace {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.solRoyal {
+  left: 16.9%;
+  top: 11.45%;
+  width: 66.2%;
+  height: 77.1%;
+}
+.solPattern {
+  inset: 1.6% 2.4%;
+  width: 95.2%;
+  height: 96.8%;
+  outline: 1px solid black;
+}
+.solPiece,
+.solEmpty {
+  position: absolute;
+  display: block;
+  width: 100%;
+  aspect-ratio: 71/96;
+  touch-action: none;
+}
+.solEmpty {
+  inset: 0;
+  border: 1px solid #003b1c;
+  border-radius: 4%;
+  box-shadow: 1px 1px #ffffff70;
+}
+.solPiece.picked .solCard {
+  filter: invert(1);
+}
+.solGhost {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+}
+.solGhost > span {
+  position: absolute;
+  width: 100%;
+  left: 0;
+  filter: drop-shadow(2px 3px 0 #0006);
+}
+.solStock .solCard {
+  box-shadow: 1px 1px black;
+}
+.solStock {
+  display: grid;
+  place-items: center;
+  touch-action: manipulation;
+}
+.solStock .recycle {
+  width: 65%;
+  aspect-ratio: 1;
+  border: solid 0.85cqw #003a23;
+  border-radius: 50%;
+}
+.noRecycle {
+  font: bold 9cqw Arial;
+  color: #a40000;
+}
+.solBar {
+  height: 18px;
+  background: white;
+  border: 1px inset #ccc;
+  line-height: 16px;
+  font-weight: bold;
+  text-align: right;
+  padding: 0 5px;
+  flex-shrink: 0;
+  white-space: pre;
+}
+.solBar span {
+  float: left;
+}
+.solOverlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 10;
+}
+.solDialog {
+  width: min(350px, 97%);
+  max-height: 98%;
+  overflow: auto;
+  background: #c0c4c8;
+  padding: 2px;
+  box-shadow: 1px 1px black;
+  font-size: 12px;
+}
+.solDialog:has(.solBacks) {
+  width: min(500px, 97%);
+  container-type: inline-size;
+}
+.solDialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
+  font-weight: bold;
+}
+.solDialog header button,
+.solDialog footer button {
+  background: #c0c4c8;
+  color: black;
+  border: 2px outset #eee;
+  box-shadow: 1px 1px black;
+}
+.solDialog header button {
+  line-height: 10px;
+  font-weight: bold;
+}
+.solDialog footer {
+  display: flex;
+  gap: 7px;
+  justify-content: flex-end;
+  padding: 0 12px 12px;
+}
+.solDialog footer button {
+  width: 74px;
+  height: 22px;
+}
+.solDialog footer button:focus {
+  outline: 1px solid black;
+}
+.solDialog footer button:active {
+  border-style: inset;
+}
+.solBacks {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  padding: 12px 12px 12px;
+  gap: 5px;
+}
+.solBacks button {
+  height: auto;
+  aspect-ratio: 49/84;
+  padding: 2px;
+  border: 2px inset white;
+  background: white;
+}
+.solBacks button[aria-pressed='true'] {
+  border-color: navy;
+  background: navy;
+}
+.solBacks .solCard {
+  height: 100%;
+  border-radius: 0;
+}
+.solBacks .solPattern {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.solOptions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 12px;
+  gap: 8px;
+}
+.solOptions fieldset {
+  border: 2px groove #ddd;
+  padding: 4px 8px;
+}
+.solOptions label {
+  display: block;
+  line-height: 1.7;
+}
+.solOptions input {
+  vertical-align: middle;
+}
+.solOptions small {
+  grid-column: 1/-1;
+}
+.solDialog p {
+  padding: 14px;
+  line-height: 1.45;
+}
+.solVictory {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+}
+@media (pointer: coarse) {
+  .solMenu {
+    height: 30px;
+  }
+  .solMenu button {
+    padding: 3px 12px;
+  }
+  .solDialog footer button {
+    height: 30px;
+  }
+}
+
+.solBacks {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+@container (max-width: 410px) {
+  .solBacks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.solBacks button {
+  width: 100%;
+  min-width: 0;
+  position: relative;
+}
+.solBacks .solCard {
+  position: absolute;
+  inset: 2px;
+  width: auto;
+  height: auto;
+  aspect-ratio: auto;
+}
+.solBacks .solPattern {
+  object-fit: cover;
+}
+.solCard img {
+  user-select: none;
+}
